@@ -112,7 +112,7 @@ class Observatory:
         self.bg_surface_brightness = None   #   The surface brightness of the background source
         self.bg_magnitude = None        #   The AB magnitude of the background source (Requires PSF area to calculate)
         self.zero_mag_counts = None     #   Source counts for an AB mag = 0 PSF
-        self.encircled_energy = 1.0
+        self.encircled_energy = 0.84
         self.jitter_interpolator = None
 
     def add_qe_curve(self, qe_fits_file, wave_unit='angstrom', num_curves=1, plot=False):
@@ -143,7 +143,7 @@ class Observatory:
             if sensor_toml is not None:
                 sensor_pixel_size = (sensor_toml['pixel_size']['value'] * u.Unit(sensor_toml['pixel_size']['unit'])).to(u.um) / u.pix
             else:
-                sensor_pixel_size = 3.76*(u.um/u.pix)
+                sensor_pixel_size = 3.76*(u.um/u.pix) # Size for the Sony CMOS IMX455
 
         #   plate scale [arcsecond/pixel] = pixel size / (telescope diameter * f#)  * ( 206265 * arcseconds/radian)
         self.plate_scale = (sensor_pixel_size.value * 1e-6 /self.diameter_primary['value'] / self.f_num * 206265)
@@ -196,7 +196,7 @@ class Observatory:
         self.num_mirrors += num_curves
         mirror_qe_fits_file = prepend_if_not_none(support_data_path,mirror_qe_fits_file)
         self.qe_curves.append(f"{mirror_qe_fits_file} x {num_curves}")
-        try:
+        try:    # Need the try/except due to changes to synphot API and backwards compatibility
             bp = SpectralElement.from_file(mirror_qe_fits_file, wave_unit=wave_unit)
         except:
             bp = SpectralElement.from_file(mirror_qe_fits_file, wave_unit=u.nm)
@@ -739,7 +739,7 @@ class Observatory:
     def set_encircled_energy(self, aperture_diameter=70, jitter=None):
         """
         Calculates the encircled energy factor for the given PSF.
-        :param aperture_diameter: Aperture over which Encircled Energy is calculated, default 70 milliarcseconds
+        :param aperture_diameter: Aperture over which Encircled Energy is calculated, in milliarcseconds. Default is 70.
         :param jitter: jitter for the whole system, if no value is provided, defaults to the observatory jitter default
         :return: None
         """
