@@ -18,7 +18,7 @@ from numpy import sqrt
 from scipy.interpolate import interp1d, RegularGridInterpolator
 import pandas as pd
 from math import ceil, floor, log10
-from . import get_data_path
+from pathlib import Path
 import logging
 import sys
 
@@ -47,9 +47,6 @@ except:
 import utils_config
 data_stp_wcc = config_stp_wcc.load_config_values()
 
-#   One line function prepends the support path to variable s2 if s1 is provided, else returns s2 as is.
-prepend_if_not_none = lambda s1, s2: f"{s1}{s2}" if s1 is not None else s2
-
 ####################################
 class Observatory:
     
@@ -73,7 +70,7 @@ class Observatory:
             logger.addHandler(file_handler)
         self.logger = logger
 
-        self.data_path = get_data_path()
+        self.data_path = Path(__file__).parent / "support_data"
 
         self.name = telescope_name
         self.diameter_primary = None
@@ -153,18 +150,18 @@ class Observatory:
         if sensor_toml is not None:
 
             gain_cols = ['gain_setting', 'gain']
-            gain = self.get_interpolated_value(prepend_if_not_none(support_data_path, sensor_toml['gain_curve']), gain_setting, gain_cols) * (u.electron / u.ct)
+            gain = self.get_interpolated_value(str(Path(support_data_path or "") / sensor_toml['gain_curve']), gain_setting, gain_cols) * (u.electron / u.ct)
 
             dark_current_cols = ['sensor_temperature', 'dark_current']
-            dark_current = self.get_interpolated_value(prepend_if_not_none(support_data_path, sensor_toml['dark_current']), sensor_temp['value'], dark_current_cols) * (u.electron / (u.s * u.pix))
+            dark_current = self.get_interpolated_value(str(Path(support_data_path or "") / sensor_toml['dark_current']), sensor_temp['value'], dark_current_cols) * (u.electron / (u.s * u.pix))
 
             read_noise_cols = ['gain_setting', 'read_noise']
-            read_noise = self.get_interpolated_value(prepend_if_not_none(support_data_path, sensor_toml['read_noise']), gain_setting, read_noise_cols) * sqrt(1.0 * u.electron / u.pix)
+            read_noise = self.get_interpolated_value(str(Path(support_data_path or "") / sensor_toml['read_noise']), gain_setting, read_noise_cols) * sqrt(1.0 * u.electron / u.pix)
 
             well_depth_cols = ['gain_setting', 'well_depth']
-            well_depth = self.get_interpolated_value(prepend_if_not_none(support_data_path, sensor_toml['well_depth']), gain_setting, well_depth_cols) * (u.electron / u.pix)
+            well_depth = self.get_interpolated_value(str(Path(support_data_path or "") / sensor_toml['well_depth']), gain_setting, well_depth_cols) * (u.electron / u.pix)
 
-        sensor_qe = prepend_if_not_none(support_data_path, sensor_toml['qe'])
+        sensor_qe = str(Path(support_data_path or "") / sensor_toml['qe'])
         self.qe_curves.append(f"{sensor_qe} x {num_curves}")
 
         self.sensor_area = sensor_area
@@ -194,7 +191,7 @@ class Observatory:
                    plot_title="Mirror"):
 
         self.num_mirrors += num_curves
-        mirror_qe_fits_file = prepend_if_not_none(support_data_path,mirror_qe_fits_file)
+        mirror_qe_fits_file = str(Path(support_data_path or "") / mirror_qe_fits_file)
         self.qe_curves.append(f"{mirror_qe_fits_file} x {num_curves}")
         try:    # Need the try/except due to changes to synphot API and backwards compatibility
             bp = SpectralElement.from_file(mirror_qe_fits_file, wave_unit=wave_unit)
@@ -214,7 +211,7 @@ class Observatory:
     def add_filter(self, filter_fits_file, wave_unit='angstrom', num_curves=1, support_data_path=None, plot=False,
                    plot_title="Filter"):
         
-        filter_fits_file = prepend_if_not_none(support_data_path, filter_fits_file)
+        filter_fits_file = str(Path(support_data_path or "") / filter_fits_file)
         self.filters.append(f"{filter_fits_file} x {num_curves}")
         
         bp = SpectralElement.from_file(filter_fits_file)
@@ -325,8 +322,7 @@ class Observatory:
 
         #   Setup Paths
 
-        self.support_data_observatory = support_data_telescope if support_data_telescope.endswith('/') else support_data_telescope + '/'
-        support_data_wcc = support_data_wcc if support_data_wcc.endswith('/') else support_data_wcc + '/'
+        self.support_data_observatory = support_data_telescope
         self.jitter_rms         = self.data_observatory['observatory']['pointing']['jitter_rms']
         self.diameter_primary = self.data_observatory['telescope']['optics']['m1']['aper_clear_OD']
         self.surf_area = np.pi * (0.5 * self.diameter_primary['value']) ** 2
@@ -480,7 +476,7 @@ class Observatory:
         pickles_uk_131	M2I	      3451.44
         """
 
-        pickles_file_path = prepend_if_not_none(support_data_path,source_pickles_file)
+        pickles_file_path = str(Path(support_data_path or "") / source_pickles_file)
         self.source_spectrum = SourceSpectrum.from_file(pickles_file_path)
 
         self.source_spectrum.z = source_z
@@ -507,7 +503,7 @@ class Observatory:
         """
         template_file = self.data_observatory['astrophysics']['sources']['supernova_templates']
         if support_data_path is not None:
-            template_file = prepend_if_not_none(support_data_path, self.data_observatory['astrophysics']['sources']['supernova_templates'])
+            template_file = str(Path(support_data_path or "") / self.data_observatory['astrophysics']['sources']['supernova_templates'])
 
         data = np.loadtxt(template_file)
 
@@ -539,7 +535,7 @@ class Observatory:
         # Create background for observation
         # info from: https://etc.stsci.edu/etcstatic/users_guide/1_ref_9_background.html
         if support_data_path is not None:
-            background_file = prepend_if_not_none(support_data_path, background_file)
+            background_file = str(Path(support_data_path or "") / background_file)
         self.background_spectrum = SourceSpectrum.from_file(background_file)
         self.background_name = background_file
 
@@ -726,7 +722,7 @@ class Observatory:
         :return: Returns a RegularGridInterpolator object to interpolate the values given an aperture diameter in mas
         and the RMS jitter value (in mas)
         """
-        data = np.loadtxt(f'{self.data_path}encircled_energy_SLOAN_SDSSrprime_filter_AgMirrors.csv')
+        data = np.loadtxt(self.data_path / 'encircled_energy_SLOAN_SDSSrprime_filter_AgMirrors.csv')
 
         r_vals = np.unique(data[:, 0])
         jitter_vals = np.unique(data[:, 1])
