@@ -721,7 +721,11 @@ class Observatory:
         return
 
     def make_jitter_interpolator(self):
-
+        """
+        Generates an interpolator to give Encircled Energy as a 2D function of aperture diameter and RMS jitter.
+        :return: Returns a RegularGridInterpolator object to interpolate the values given an aperture diameter in mas
+        and the RMS jitter value (in mas)
+        """
         data = np.loadtxt(f'{self.data_path}encircled_energy_SLOAN_SDSSrprime_filter_AgMirrors.csv')
 
         r_vals = np.unique(data[:, 0])
@@ -730,9 +734,7 @@ class Observatory:
 
         EE = EEvals.reshape(len(jitter_vals), len(r_vals))
         self.jitter_interpolator = RegularGridInterpolator((jitter_vals, r_vals), EE,bounds_error=False,fill_value=None)
-        r_vals = None
-        jitter_vals = None
-        EE = None
+        del r_vals , jitter_vals, EE
 
         return
 
