@@ -229,20 +229,19 @@ class Observatory:
         # Calculate the mean PSF based on the mean wavelength of combined Spectral Elements
         # OR from a user-selected wavelength
 
-        if aperture_diameter is None:
-            if not wavelength == None:
-                psf_diameter = 2*1.22*wavelength*self.f_num
-            else:
-                #   TODO: This implementation is definitely broken. Current workaround, always pass aperture_diameter.
-                #   Need to fix this before update.
-                wavelength = self.bandpass.wpeak()
-                self.qe_wpeak = wavelength
-                psf_diameter = (2*1.22*wavelength*self.f_num)
-                aperture_diameter = psf_diameter.to(u.um) / self.pixel_size / u.pix * self.plate_scale * 1e3
-        else:
+        if aperture_diameter is not None:
             # Aperture diameter must be in milliarcseconds
             # Convert from arcseconds to um
             psf_diameter = (aperture_diameter.value / 1e3) / self.plate_scale * self.pixel_size * u.pix
+        elif wavelength is not None:
+            psf_diameter = 2*1.22*wavelength*self.f_num
+        else:
+            #   TODO: This implementation is definitely broken. Current workaround, always pass aperture_diameter.
+            #   Need to fix this before update.
+            wavelength = self.bandpass.wpeak()
+            self.qe_wpeak = wavelength
+            psf_diameter = (2*1.22*wavelength*self.f_num)
+            aperture_diameter = psf_diameter.to(u.um) / self.pixel_size / u.pix * self.plate_scale * 1e3
 
         self.psf_diameter = psf_diameter.to('um')
         
