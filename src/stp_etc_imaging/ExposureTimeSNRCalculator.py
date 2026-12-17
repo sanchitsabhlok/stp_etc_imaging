@@ -20,6 +20,7 @@ import pandas as pd
 from math import ceil, floor, log10
 from pathlib import Path
 import logging
+import warnings
 import sys
 
 #   Module level logger. Handlers are attached when the first Observatory object is created.
@@ -93,6 +94,8 @@ class Observatory:
         self.well_depth = None
         self.spec_center = 6000
         self.spec_width = 7000
+        self._warn_hardcoded("spec_center", self.spec_center)
+        self._warn_hardcoded("spec_width", self.spec_width)
         self.bandpass = SpectralElement(Box1D, amplitude=1, x_0=self.spec_center, width=self.spec_width)
         self.telescope_bandpass = SpectralElement(Box1D, amplitude=1, x_0=self.spec_center, width=self.spec_width)
         self.instrument_bandpass = SpectralElement(Box1D, amplitude=1, x_0=self.spec_center, width=self.spec_width)
@@ -110,7 +113,12 @@ class Observatory:
         self.bg_magnitude = None        #   The AB magnitude of the background source (Requires PSF area to calculate)
         self.zero_mag_counts = None     #   Source counts for an AB mag = 0 PSF
         self.encircled_energy = 0.84
+        self._warn_hardcoded("encircled_energy", self.encircled_energy)
         self.jitter_interpolator = None
+
+    def _warn_hardcoded(self, name, value):
+        #   Warn that a value hard coded in the ETC is being used.
+        warnings.warn(f"Using hardcoded value for {name}: {value}", UserWarning, stacklevel=3)
 
     def add_qe_curve(self, qe_fits_file, wave_unit='angstrom', num_curves=1, plot=False):
                 
@@ -137,11 +145,13 @@ class Observatory:
         # physical settings
         if sensor_area is None:
             sensor_area = 36*u.mm * 24*u.mm
+            self._warn_hardcoded("sensor_area", sensor_area)
         if sensor_pixel_size is None:
             if sensor_toml is not None:
                 sensor_pixel_size = (sensor_toml['pixel_size']['value'] * u.Unit(sensor_toml['pixel_size']['unit'])).to(u.um) / u.pix
             else:
                 sensor_pixel_size = 3.76*(u.um/u.pix) # Size for the Sony CMOS IMX455
+                self._warn_hardcoded("sensor_pixel_size", sensor_pixel_size)
 
         #   plate scale [arcsecond/pixel] = pixel size / (telescope diameter * f#)  * ( 206265 * arcseconds/radian)
         self.plate_scale = (sensor_pixel_size.value * 1e-6 /self.diameter_primary['value'] / self.f_num * 206265)
@@ -553,8 +563,8 @@ class Observatory:
                 try:
                     self.calculate_bg_normalization_magnitude()
                 except:
-                    self.logger.error("Could not calculate Background magnitude from inputs, reverting to default SB of 22.5")
                     self.bg_surface_brightness = 22.5
+                    self._warn_hardcoded("bg_surface_brightness", self.bg_surface_brightness)
                     self.calculate_bg_normalization_magnitude()
             bg_mag = self.bg_magnitude
         else:
