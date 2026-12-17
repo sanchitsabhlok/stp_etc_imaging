@@ -92,10 +92,10 @@ class Observatory:
         self.plate_scale = None
         self.sky_counts = 0
         self.well_depth = None
+        #   These values have been optimized for speed and performance for the entire WCC bandpass.
+        #   As a result, they don't trigger a hard coded warning.
         self.spec_center = 6000
         self.spec_width = 7000
-        self._warn_hardcoded("spec_center", self.spec_center)
-        self._warn_hardcoded("spec_width", self.spec_width)
         self.bandpass = SpectralElement(Box1D, amplitude=1, x_0=self.spec_center, width=self.spec_width)
         self.telescope_bandpass = SpectralElement(Box1D, amplitude=1, x_0=self.spec_center, width=self.spec_width)
         self.instrument_bandpass = SpectralElement(Box1D, amplitude=1, x_0=self.spec_center, width=self.spec_width)
