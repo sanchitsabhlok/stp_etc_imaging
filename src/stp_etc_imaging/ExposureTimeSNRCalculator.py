@@ -120,6 +120,10 @@ class Observatory:
         #   Warn that a value hard coded in the ETC is being used.
         warnings.warn(f"Using hardcoded value for {name}: {value}", UserWarning, stacklevel=3)
 
+    def _support_file(self, file, support_data_path=None):
+        #   Join file onto support_data_path if one is given, else return file as is.
+        return str(Path(support_data_path or "") / file)
+
     def add_qe_curve(self, qe_fits_file, wave_unit='angstrom', num_curves=1, plot=False):
                 
         self.qe_curves.append(f"{qe_fits_file} x {num_curves}")
@@ -135,7 +139,6 @@ class Observatory:
     def add_sensor(self, num_curves=1, gain_setting= 100, sensor_temp = 0 * u.Celsius, sensor_area = None,
                    sensor_pixel_size = None, gain = None, dark_current = None, read_noise = None, well_depth = None,
                    sensor_toml = None, support_data_path=None, plot=False, plot_title="Sensor"):
-        support_path = Path(support_data_path or "")
         
         if sensor_temp['unit'] != u.Celsius:
             sensor_temp.to(u.Celsius, equivalencies=u.temperature())
@@ -161,18 +164,18 @@ class Observatory:
         if sensor_toml is not None:
 
             gain_cols = ['gain_setting', 'gain']
-            gain = self.get_interpolated_value(str(support_path / sensor_toml['gain_curve']), gain_setting, gain_cols) * (u.electron / u.ct)
+            gain = self.get_interpolated_value(self._support_file(sensor_toml['gain_curve'], support_data_path), gain_setting, gain_cols) * (u.electron / u.ct)
 
             dark_current_cols = ['sensor_temperature', 'dark_current']
-            dark_current = self.get_interpolated_value(str(support_path / sensor_toml['dark_current']), sensor_temp['value'], dark_current_cols) * (u.electron / (u.s * u.pix))
+            dark_current = self.get_interpolated_value(self._support_file(sensor_toml['dark_current'], support_data_path), sensor_temp['value'], dark_current_cols) * (u.electron / (u.s * u.pix))
 
             read_noise_cols = ['gain_setting', 'read_noise']
-            read_noise = self.get_interpolated_value(str(support_path / sensor_toml['read_noise']), gain_setting, read_noise_cols) * sqrt(1.0 * u.electron / u.pix)
+            read_noise = self.get_interpolated_value(self._support_file(sensor_toml['read_noise'], support_data_path), gain_setting, read_noise_cols) * sqrt(1.0 * u.electron / u.pix)
 
             well_depth_cols = ['gain_setting', 'well_depth']
-            well_depth = self.get_interpolated_value(str(support_path / sensor_toml['well_depth']), gain_setting, well_depth_cols) * (u.electron / u.pix)
+            well_depth = self.get_interpolated_value(self._support_file(sensor_toml['well_depth'], support_data_path), gain_setting, well_depth_cols) * (u.electron / u.pix)
 
-        sensor_qe = str(support_path / sensor_toml['qe'])
+        sensor_qe = self._support_file(sensor_toml['qe'], support_data_path)
         self.qe_curves.append(f"{sensor_qe} x {num_curves}")
 
         self.sensor_area = sensor_area
@@ -200,10 +203,9 @@ class Observatory:
         
     def add_mirror(self, mirror_qe_fits_file, num_curves=1 ,wave_unit='nm', support_data_path=None, plot=False,
                    plot_title="Mirror"):
-        support_path = Path(support_data_path or "")
 
         self.num_mirrors += num_curves
-        mirror_qe_fits_file = str(support_path / mirror_qe_fits_file)
+        mirror_qe_fits_file = self._support_file(mirror_qe_fits_file, support_data_path)
         self.qe_curves.append(f"{mirror_qe_fits_file} x {num_curves}")
         try:    # Need the try/except due to changes to synphot API and backwards compatibility
             bp = SpectralElement.from_file(mirror_qe_fits_file, wave_unit=wave_unit)
@@ -222,9 +224,8 @@ class Observatory:
 
     def add_filter(self, filter_fits_file, wave_unit='angstrom', num_curves=1, support_data_path=None, plot=False,
                    plot_title="Filter"):
-        support_path = Path(support_data_path or "")
         
-        filter_fits_file = str(support_path / filter_fits_file)
+        filter_fits_file = self._support_file(filter_fits_file, support_data_path)
         self.filters.append(f"{filter_fits_file} x {num_curves}")
         
         bp = SpectralElement.from_file(filter_fits_file)
@@ -483,9 +484,8 @@ class Observatory:
         pickles_uk_130	K4I	      3990.25
         pickles_uk_131	M2I	      3451.44
         """
-        support_path = Path(support_data_path or "")
 
-        pickles_file_path = str(support_path / source_pickles_file)
+        pickles_file_path = self._support_file(source_pickles_file, support_data_path)
         self.source_spectrum = SourceSpectrum.from_file(pickles_file_path)
 
         self.source_spectrum.z = source_z
@@ -510,10 +510,9 @@ class Observatory:
         tuple
             A tuple containing wavelength and flux arrays.
         """
-        support_path = Path(support_data_path or "")
         template_file = self.data_observatory['astrophysics']['sources']['supernova_templates']
         if support_data_path is not None:
-            template_file = str(support_path / self.data_observatory['astrophysics']['sources']['supernova_templates'])
+            template_file = self._support_file(self.data_observatory['astrophysics']['sources']['supernova_templates'], support_data_path)
 
         data = np.loadtxt(template_file)
 
@@ -541,12 +540,11 @@ class Observatory:
             return wavelength, flux
 
     def set_background(self, background_file, support_data_path=None,  plot=False):
-        support_path = Path(support_data_path or "")
 
         # Create background for observation
         # info from: https://etc.stsci.edu/etcstatic/users_guide/1_ref_9_background.html
         if support_data_path is not None:
-            background_file = str(support_path / background_file)
+            background_file = self._support_file(background_file, support_data_path)
         self.background_spectrum = SourceSpectrum.from_file(background_file)
         self.background_name = background_file
 
