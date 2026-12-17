@@ -685,6 +685,15 @@ class Observatory:
     def calc_zero_mag(self, flux=0, plot=False):
         #   make_observation overwrites the source and sky counts, preserve the current observation.
         #   bg_flux=None uses the existing background magnitude. Passing self.bg_magnitude would apply the PSF area twice.
+        # Using make_observation sets source and bg counts.
+        # Here, we don't want to change any existing measurement, we just want to calculate the source counts for a
+        # zero mag star, but we still use make_observation. So, existing source/sky counts are stored prior to calling
+        # the function, then restore the existing source/sky counts thus "preserving" the current observation,
+        # while zero mag counts are stored separately in self.zero_mag_counts. Then, this calls make_observation and
+        # the bg_flux argument assumes the units of surface brightness so if you pass a bg_magnitude
+        # (which is assumed to already be converted from SB to point source magnitude) then you do a reconversion and
+        # that applies a PSF area correction a second time. So we instead pass bg_flux=None.
+
         source_counts, sky_counts = self.source_counts, self.sky_counts
         zero_mag_counts, _ = self.make_observation(flux=flux, flux_units=u.ABmag
                                                             , bg_flux=None, bg_flux_units=u.ABmag
